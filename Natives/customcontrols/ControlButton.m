@@ -1,4 +1,5 @@
 #import "ControlButton.h"
+#import "ControlJoystick.h"
 #import "ControlLayout.h"
 #import "CustomControlsUtils.h"
 #import "NSPredicateUtilitiesExternal.h"
@@ -6,11 +7,57 @@
 #import "../utils.h"
 
 #import <objc/runtime.h>
+#import <CoreText/CoreText.h>
 
 #define MIN_DISTANCE 8.0
 
 #define INSERT_VALUE(KEY, VALUE) \
   string = [string stringByReplacingOccurrencesOfString:[NSString stringWithFormat:@"${%@}", @(KEY)] withString:VALUE];
+
+#pragma mark - Pokefree "Minecraft mobile" look
+
+static const int kPFDefaultAccent = (int)0xFF5FD35B; // Bedrock green
+
+/// Minecraft font shipped in the app bundle (fonts/minecraft_ten.ttf), registered once.
+static UIFont *PFMinecraftFont(CGFloat size) {
+    static NSString *fontName;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *path = [NSBundle.mainBundle pathForResource:@"minecraft_ten" ofType:@"ttf" inDirectory:@"fonts"];
+        if (!path) return;
+        CGDataProviderRef provider = CGDataProviderCreateWithFilename(path.fileSystemRepresentation);
+        if (!provider) return;
+        CGFontRef font = CGFontCreateWithDataProvider(provider);
+        CGDataProviderRelease(provider);
+        if (!font) return;
+        CFErrorRef error = NULL;
+        CTFontManagerRegisterGraphicsFont(font, &error);
+        if (error) CFRelease(error);
+        CFStringRef psName = CGFontCopyPostScriptName(font);
+        if (psName) fontName = (__bridge_transfer NSString *)psName;
+        CGFontRelease(font);
+    });
+    UIFont *font = fontName ? [UIFont fontWithName:fontName size:size] : nil;
+    return font ?: [UIFont boldSystemFontOfSize:size];
+}
+
+/// Icons shipped in the app bundle (controlicons/<name>.png). Coloured icons keep their colours.
+static UIImage *PFIcon(NSString *name) {
+    if (![name isKindOfClass:NSString.class] || name.length == 0) return nil;
+    static NSCache *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSCache new]; });
+    UIImage *image = [cache objectForKey:name];
+    if (image) return image;
+    NSString *path = [NSBundle.mainBundle pathForResource:name ofType:@"png" inDirectory:@"controlicons"];
+    image = path ? [UIImage imageWithContentsOfFile:path] : nil;
+    if (image) [cache setObject:image forKey:name];
+    return image;
+}
+
+static UIColor *PFColorWithAlpha(UIColor *color, CGFloat alpha) {
+    return [color colorWithAlphaComponent:alpha];
+}
 
 @implementation ControlButton
 
@@ -201,10 +248,175 @@
     self.layer.cornerRadius = MIN(self.frame.size.width, self.frame.size.height) / 200.0 * propCornerRadius;
     self.layer.borderWidth = propStrokeWidth;
 
+    // Pokefree: the button is drawn in drawRect: (Minecraft mobile look)
+    if ([self usesMobileStyle]) {
+        self.backgroundColor = UIColor.clearColor;
+        self.layer.borderWidth = 0;
+        self.layer.cornerRadius = 0;
+        self.opaque = NO;
+        self.contentMode = UIViewContentModeRedraw;
+        self.iconImage = PFIcon(self.properties[@"icon"]);
+        self.titleLabel.font = PFMinecraftFont(14);
+        self.titleLabel.shadowOffset = CGSizeMake(1, 1);
+        [self setTitleShadowColor:[UIColor colorWithWhite:0.23 alpha:1] forState:UIControlStateNormal];
+        [self updateContentInsets];
+        [self setNeedsDisplay];
+    }
+
     [UIView performWithoutAnimation:^{
-        [self setTitle:self.properties[@"name"] forState:UIControlStateNormal];
+        // With an icon, the label is drawn by hand (beside the icon on wide buttons)
+        [self setTitle:(self.iconImage && [self usesMobileStyle]) ? @"" : self.properties[@"name"] forState:UIControlStateNormal];
         [self layoutIfNeeded];
     }];
+}
+
+#pragma mark - Pokefree drawing
+
+- (BOOL)usesMobileStyle {
+    return ![self isKindOfClass:ControlJoystick.class];
+}
+
+- (BOOL)isPressedVisual {
+    return self.isToggleOn || (self.savedBackgroundColor == nil && self.highlighted);
+}
+
+- (CGFloat)depth {
+    CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
+    return MAX(2.0, MIN(w, h) * 0.07);
+}
+
+- (void)updateContentInsets {
+    CGFloat d = [self depth];
+    // Keep the title centered on the face, which moves down when pressed
+    self.contentEdgeInsets = [self isPressedVisual] ? UIEdgeInsetsMake(d, 0, 0, 0) : UIEdgeInsetsMake(0, 0, d, 0);
+}
+
+- (void)setHighlighted:(BOOL)highlighted {
+    [super setHighlighted:highlighted];
+    if ([self usesMobileStyle]) {
+        [self updateContentInsets];
+        [self setNeedsDisplay];
+    }
+}
+
+- (void)setIsToggleOn:(BOOL)isToggleOn {
+    _isToggleOn = isToggleOn;
+    if ([self usesMobileStyle]) {
+        [self updateContentInsets];
+        [self setNeedsDisplay];
+    }
+}
+
+- (void)drawRect:(CGRect)rect {
+    if (![self usesMobileStyle]) {
+        [super drawRect:rect];
+        return;
+    }
+    CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
+    if (w <= 0 || h <= 0) return;
+
+    BOOL pressed = [self isPressedVisual];
+    CGFloat depth = [self depth];
+    CGFloat faceTop = pressed ? depth : 0;
+    CGFloat faceBottom = h - (pressed ? 0 : depth);
+    CGFloat faceH = faceBottom - faceTop;
+    CGFloat radius = MIN(MIN(w, h) / 200.0 * [self.properties[@"cornerRadius"] floatValue], MIN(w, faceH) / 2.0);
+    BOOL round = radius >= MIN(w, faceH) / 2.0 * 0.8;
+
+    int accentARGB = [self.properties[@"accentColor"] intValue];
+    UIColor *accent = convertARGB2UIColor(accentARGB != 0 ? accentARGB : kPFDefaultAccent);
+    UIColor *body = convertARGB2UIColor([self.properties[@"bgColor"] intValue]);
+    CGFloat bodyAlpha = 0;
+    [body getRed:nil green:nil blue:nil alpha:&bodyAlpha];
+    if (bodyAlpha < 0.25) body = PFColorWithAlpha(body, 0.25);
+
+    // 1. Thickness under the face
+    if (!pressed) {
+        [[UIColor colorWithWhite:0.06 alpha:0.6] setFill];
+        [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, depth, w, h - depth) cornerRadius:radius] fill];
+    }
+
+    // 2. Face
+    CGRect face = CGRectMake(0, faceTop, w, faceH);
+    UIBezierPath *facePath = [UIBezierPath bezierPathWithRoundedRect:face cornerRadius:radius];
+    [body setFill];
+    [facePath fill];
+
+    // 3. Pressed / toggled glow
+    if (pressed) {
+        [PFColorWithAlpha(accent, self.isToggleOn ? 0.5 : 0.38) setFill];
+        [facePath fill];
+    }
+
+    // 4. Bevel (not on round buttons: a straight line would stick out of the circle)
+    if (!round) {
+        CGFloat bevel = 1.5;
+        CGFloat inset = MAX(radius * 0.6, bevel);
+        CGContextRef ctx = UIGraphicsGetCurrentContext();
+        CGContextSaveGState(ctx);
+        [facePath addClip];
+        UIBezierPath *line = [UIBezierPath bezierPath];
+        line.lineWidth = bevel;
+        [line moveToPoint:CGPointMake(inset, faceTop + bevel / 2)];
+        [line addLineToPoint:CGPointMake(w - inset, faceTop + bevel / 2)];
+        [[UIColor colorWithWhite:1 alpha:pressed ? 0.2 : 0.4] setStroke];
+        [line stroke];
+        UIBezierPath *bottom = [UIBezierPath bezierPath];
+        bottom.lineWidth = bevel;
+        [bottom moveToPoint:CGPointMake(inset, faceBottom - bevel / 2)];
+        [bottom addLineToPoint:CGPointMake(w - inset, faceBottom - bevel / 2)];
+        [[UIColor colorWithWhite:0 alpha:0.33] setStroke];
+        [bottom stroke];
+        CGContextRestoreGState(ctx);
+    }
+
+    // 5. Outline: user stroke if set, else thin dark border (accent when toggled)
+    CGFloat userStroke = [self.properties[@"strokeWidth"] floatValue];
+    CGFloat stroke = userStroke > 0 ? userStroke : 1.0;
+    UIColor *strokeColor = self.isToggleOn ? accent
+        : (userStroke > 0 ? convertARGB2UIColor([self.properties[@"strokeColor"] intValue]) : [UIColor colorWithWhite:0 alpha:0.5]);
+    UIBezierPath *outline = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(face, stroke / 2, stroke / 2) cornerRadius:MAX(0, radius - stroke / 2)];
+    outline.lineWidth = stroke;
+    [strokeColor setStroke];
+    [outline stroke];
+
+    // 6. Icon (+ label beside it on wide buttons)
+    if (self.iconImage) {
+        [self drawIconInFace:face pressed:pressed];
+    }
+}
+
+- (void)drawIconInFace:(CGRect)face pressed:(BOOL)pressed {
+    CGFloat w = face.size.width, faceH = face.size.height;
+    CGFloat scale = pressed ? 0.92 : 1.0;
+    BOOL colored = [self.properties[@"icon"] isEqual:@"pokeball"] || [self.properties[@"icon"] isEqual:@"cobblemon"];
+    NSString *label = [self.properties[@"name"] description] ?: @"";
+    BOOL wide = w > faceH * 1.6;
+
+    if (wide && label.length > 0) {
+        CGFloat iconSize = faceH * 0.58 * scale;
+        CGFloat gap = faceH * 0.18;
+        NSShadow *shadow = [NSShadow new];
+        shadow.shadowOffset = CGSizeMake(1, 1);
+        shadow.shadowColor = [UIColor colorWithWhite:0.23 alpha:1];
+        NSDictionary *attrs = @{
+            NSFontAttributeName: PFMinecraftFont(faceH * 0.36),
+            NSForegroundColorAttributeName: UIColor.whiteColor,
+            NSShadowAttributeName: shadow
+        };
+        CGSize textSize = [label sizeWithAttributes:attrs];
+        CGFloat maxText = w - iconSize - gap - faceH * 0.5;
+        textSize.width = MIN(textSize.width, MAX(0, maxText));
+        CGFloat x = (w - iconSize - gap - textSize.width) / 2.0;
+        CGFloat cy = CGRectGetMidY(face);
+        [self.iconImage drawInRect:CGRectMake(x, cy - iconSize / 2, iconSize, iconSize)];
+        [label drawWithRect:CGRectMake(x + iconSize + gap, cy - textSize.height / 2, textSize.width, textSize.height)
+                    options:NSStringDrawingTruncatesLastVisibleLine | NSStringDrawingUsesLineFragmentOrigin
+                 attributes:attrs context:nil];
+    } else {
+        CGFloat iconSize = MIN(w, faceH) * (colored ? 0.80 : 0.62) * scale;
+        [self.iconImage drawInRect:CGRectMake((w - iconSize) / 2.0, CGRectGetMidY(face) - iconSize / 2.0, iconSize, iconSize)];
+    }
 }
 
 // NOTE: Unlike Android's impl, this method uses dp instead of px (no call to dpToPx), "view.center" instead of "view.pos + view.size/2"

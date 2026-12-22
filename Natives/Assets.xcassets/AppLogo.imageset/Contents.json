@@ -1,29 +1,23 @@
 {
-  "images" : [
+  "images": [
     {
-      "idiom" : "universal"
+      "idiom": "universal",
+      "filename": "pokefree_logo@1x.png",
+      "scale": "1x"
     },
     {
-      "appearances" : [
-        {
-          "appearance" : "luminosity",
-          "value" : "light"
-        }
-      ],
-      "idiom" : "universal"
+      "idiom": "universal",
+      "filename": "pokefree_logo@2x.png",
+      "scale": "2x"
     },
     {
-      "appearances" : [
-        {
-          "appearance" : "luminosity",
-          "value" : "dark"
-        }
-      ],
-      "idiom" : "universal"
+      "idiom": "universal",
+      "filename": "pokefree_logo@3x.png",
+      "scale": "3x"
     }
   ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
+  "info": {
+    "author": "xcode",
+    "version": 1
   }
 }

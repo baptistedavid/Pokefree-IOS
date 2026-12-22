@@ -13,6 +13,7 @@
 #import "PickTextField.h"
 #import "PLPickerView.h"
 #import "PLProfiles.h"
+#import "pokefree/PokeFreeUpdater.h"
 #import "UIKit+AFNetworking.h"
 #import "UIKit+hook.h"
 #import "ios_uikit_bridge.h"
@@ -36,6 +37,10 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 @property(nonatomic) UIButton* buttonInstall;
 @property(nonatomic) UIBarButtonItem* buttonInstallItem;
 @property(nonatomic) int profileSelectedAt;
+// Pokefree: one PLAY button that syncs the pack, installs Forge, then launches
+@property(nonatomic, copy) NSString *pokefreeStatusText;
+@property(nonatomic) BOOL pokefreeBusy;
+@property(nonatomic) BOOL pokefreeReadyToLaunch;
 
 @end
 
@@ -146,6 +151,11 @@ static void *ProgressObserverContext = &ProgressObserverContext;
         };
         [BaseAuthenticator.current refreshTokenWithCallback:callback];
     }
+
+    // Pokefree: the version picker is replaced by the Pokefree status line
+    self.versionTextField.alpha = 0;
+    self.versionTextField.enabled = NO;
+    [self pokefreeRefreshStatus];
 }
 
 - (void)setViewControllers:(NSArray<UIViewController *> *)viewControllers animated:(BOOL)animated {
@@ -259,10 +269,11 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)setInteractionEnabled:(BOOL)enabled forDownloading:(BOOL)downloading {
-    self.versionTextField.alpha = enabled ? 1 : 0.2;
-    self.versionTextField.enabled = enabled;
+    // Pokefree: the version picker stays hidden, the status line is shown when idle
+    self.versionTextField.alpha = 0;
+    self.versionTextField.enabled = NO;
     self.progressViewMain.hidden = enabled;
-    self.progressText.text = nil;
+    self.progressText.text = enabled ? self.pokefreeStatusText : nil;
     if (downloading) {
         if(self.buttonInstall) {
             [self.buttonInstall setTitle:localize(enabled ? @"Play" : @"Details", nil) forState:UIControlStateNormal];
@@ -279,16 +290,23 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)launchMinecraft:(UIButton *)sender {
-    if (!self.versionTextField.hasText) {
-        [self.versionTextField becomeFirstResponder];
-        return;
-    }
-
     if (BaseAuthenticator.current == nil) {
         // Present the account selector if none selected
         UIViewController *view = [(UINavigationController *)self.splitViewController.viewControllers[0]
         viewControllers][0];
         [view performSelector:@selector(selectAccount:) withObject:sender];
+        return;
+    }
+
+    // Pokefree: sync the pack (and install Forge if needed) before every launch
+    if (!self.pokefreeReadyToLaunch) {
+        [self pokefreeSyncThenLaunch:sender];
+        return;
+    }
+    self.pokefreeReadyToLaunch = NO;
+
+    if (!self.versionTextField.hasText) {
+        showDialog(@"Pokefree", @"Le profil Pokefree est introuvable. Appuie à nouveau sur JOUER.");
         return;
     }
 
@@ -325,6 +343,7 @@ static void *ProgressObserverContext = &ProgressObserverContext;
 }
 
 - (void)performInstallOrShowDetails:(id)sender {
+    if (self.pokefreeBusy) return;
     BOOL usesBarButtonItem = [sender isKindOfClass:UIBarButtonItem.class];
     if (self.task) {
         if (!self.progressVC) {
@@ -473,6 +492,98 @@ static void *ProgressObserverContext = &ProgressObserverContext;
             [alert dismissViewControllerAnimated:YES completion:handler];
         });
     });
+}
+
+#pragma mark - Pokefree
+
+- (void)pokefreeSetStatus:(NSString *)text {
+    self.pokefreeStatusText = text;
+    if (!self.task && !self.pokefreeBusy) {
+        self.progressText.text = text;
+    }
+}
+
+- (void)pokefreeRefreshStatus {
+    [self pokefreeSetStatus:@"Vérification de Pokefree…"];
+    [PokeFreeUpdater checkWithCompletion:^(PokeFreeStatus *status, NSError *error) {
+        if (error || !status) {
+            [self pokefreeSetStatus:@"Serveur Pokefree inaccessible"];
+            return;
+        }
+        if (status.appUpdateAvailable) {
+            [self pokefreeSetStatus:@"Une nouvelle version du launcher est disponible"];
+            [self pokefreeShowAppUpdate:status];
+            return;
+        }
+        if (!status.installed) {
+            [self pokefreeSetStatus:@"Pokefree n'est pas encore installé · appuie sur JOUER"];
+        } else if (status.updateAvailable) {
+            [self pokefreeSetStatus:@"Une mise à jour est disponible · appuie sur JOUER"];
+        } else {
+            [self pokefreeSetStatus:[NSString stringWithFormat:@"Pokefree est prêt · Minecraft %@ · Forge %@",
+                status.minecraftVersion, status.forgeVersion]];
+        }
+    }];
+}
+
+- (void)pokefreeShowAppUpdate:(PokeFreeStatus *)status {
+    NSString *message = status.iosVersionName.length > 0
+        ? [NSString stringWithFormat:@"La version %@ du launcher Pokefree est disponible.", status.iosVersionName]
+        : @"Une nouvelle version du launcher Pokefree est disponible.";
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Mise à jour du launcher"
+        message:message preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Plus tard" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Télécharger" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSURL *url = [NSURL URLWithString:status.iosUpdateURL ?: @"https://www.pokefree.fr"];
+        if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)pokefreeSyncThenLaunch:(id)sender {
+    if (self.pokefreeBusy || PokeFreeUpdater.isUpdating) return;
+    self.pokefreeBusy = YES;
+    [self setInteractionEnabled:NO forDownloading:NO];
+    self.progressViewMain.hidden = NO;
+    self.progressViewMain.progress = 0;
+    self.progressText.text = @"Synchronisation des fichiers Pokefree…";
+
+    [PokeFreeUpdater syncWithProgress:^(double fraction, NSInteger doneFiles, NSInteger totalFiles, NSString *currentFile) {
+        self.progressViewMain.progress = fraction;
+        self.progressText.text = totalFiles > 0
+            ? [NSString stringWithFormat:@"Téléchargement : %ld / %ld", (long)doneFiles, (long)totalFiles]
+            : @"Pokefree est à jour";
+    } completion:^(PokeFreeStatus *status, NSInteger changedFiles, NSString *forgeInstallerPath, NSError *error) {
+        self.pokefreeBusy = NO;
+        if (error || !status) {
+            self.pokefreeStatusText = @"La mise à jour a échoué";
+            [self setInteractionEnabled:YES forDownloading:NO];
+            showDialog(@"La mise à jour a échoué", error.localizedDescription ?: @"Erreur inconnue");
+            return;
+        }
+
+        // Selects the "Pokefree" profile written by the updater
+        [self reloadProfileList];
+
+        if (forgeInstallerPath) {
+            self.pokefreeStatusText = @"Installation de Forge… relance l'app une fois terminé";
+            [self setInteractionEnabled:YES forDownloading:NO];
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Installation de Forge"
+                message:@"Les fichiers Pokefree sont prêts. L'installeur officiel de Forge va s'ouvrir et s'installer tout seul.\n\nQuand il a terminé, ferme complètement l'app, rouvre-la et appuie sur JOUER."
+                preferredStyle:UIAlertControllerStyleAlert];
+            [alert addAction:[UIAlertAction actionWithTitle:@"Continuer" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+                [self enterModInstallerWithPath:forgeInstallerPath hitEnterAfterWindowShown:YES];
+            }]];
+            [self presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+
+        self.pokefreeStatusText = [NSString stringWithFormat:@"Pokefree est prêt · Minecraft %@ · Forge %@",
+            status.minecraftVersion, status.forgeVersion];
+        self.pokefreeReadyToLaunch = YES;
+        [self setInteractionEnabled:YES forDownloading:NO];
+        [self launchMinecraft:sender];
+    }];
 }
 
 #pragma mark - UIPopoverPresentationControllerDelegate

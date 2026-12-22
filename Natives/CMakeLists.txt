@@ -117,6 +117,9 @@ add_executable(AngelAuraAmethyst
   customcontrols/CustomControlsUtils.m
   customcontrols/NSPredicateUtilitiesExternal.m
 
+  pokefree/ChatCommandSender.m
+  pokefree/PokeFreeUpdater.m
+
   external/DBNumberedSlider/Classes/DBNumberedSlider.m
   external/NRFileManager/NSFileManager+NRFileManager.m
   external/ballpa1n/HostManager.c
@@ -193,6 +196,7 @@ target_link_libraries(AngelAuraAmethyst
   "-framework CoreFoundation"
   "-framework CoreGraphics"
   "-framework CoreImage"
+  "-framework CoreText"
   "-framework CoreMotion"
   "-framework GameController"
   "-framework IOKit"

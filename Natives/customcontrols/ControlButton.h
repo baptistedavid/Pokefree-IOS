@@ -11,9 +11,12 @@
 @interface ControlButton : UIButton {
 }
 
-@property BOOL canBeHidden, displayInGame, displayInMenu, isToggleOn;
+@property BOOL canBeHidden, displayInGame, displayInMenu;
+@property(nonatomic) BOOL isToggleOn;
 @property(nonatomic) NSMutableDictionary* properties;
 @property(nonatomic) UIColor* savedBackgroundColor;
+/// Pokefree: pixel/Material icon drawn on the button (properties "icon")
+@property(nonatomic) UIImage* iconImage;
 
 + (id)buttonWithProperties:(NSMutableDictionary *)propArray;
 

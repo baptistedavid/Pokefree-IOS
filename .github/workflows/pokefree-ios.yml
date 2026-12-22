@@ -1,0 +1,59 @@
+name: Pokefree iOS
+
+# Builds the Pokefree iOS app (.ipa) on a GitHub-hosted Mac.
+# Run it from the "Actions" tab ("Run workflow"), or push to main.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Pokefree.ipa
+    runs-on: macos-15
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build tools (ldid, GNU make)
+        run: |
+          brew update --quiet || true
+          brew install ldid make
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+
+      - name: Install JDK 8 (required by the Java launcher part)
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '8'
+
+      - name: Show tool versions
+        run: |
+          xcodebuild -version
+          cmake --version | head -1
+          make --version | head -1
+          "$JAVA_HOME/bin/javac" -version
+          which ldid
+
+      - name: Build
+        run: |
+          # Full .ipa (with the Java runtimes inside) + slimmed .ipa (without)
+          make -j"$(sysctl -n hw.ncpu)" package PLATFORM=2 SLIMMED=1 BOOTJDK="$JAVA_HOME/bin"
+
+      - name: Upload Pokefree.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pokefree-ios-ipa
+          path: artifacts/fr.pokefree.mobile-*-ios.ipa
+          if-no-files-found: error
+
+      - name: Upload slimmed ipa (without Java runtimes)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pokefree-ios-slimmed-ipa
+          path: artifacts/fr.pokefree.mobile.slimmed-*-ios.ipa
+          if-no-files-found: warn

@@ -223,9 +223,38 @@ BOOL convertLayoutIfNecessary(NSMutableDictionary* dict) {
     return YES;
 }
 
+// Pokefree: bump when pokefree/default_controls.json changes and must replace the player's default layout
+static const NSInteger kPokefreeControlsVersion = 3;
+
 void generateAndSaveDefaultControl() {
     NSString *defaultPath = [NSString stringWithFormat:@"%s/controlmap/default.json", getenv("AME_HOME")];
-    if ([NSFileManager.defaultManager fileExistsAtPath:defaultPath]) {
+    NSFileManager *fm = NSFileManager.defaultManager;
+
+    // Pokefree layout (Minecraft mobile buttons + Pixelmon shortcuts), installed once per version.
+    // The previous default.json is kept as default_old.json.
+    NSString *bundled = [NSBundle.mainBundle pathForResource:@"default_controls" ofType:@"json" inDirectory:@"pokefree"];
+    if (bundled) {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        BOOL exists = [fm fileExistsAtPath:defaultPath];
+        BOOL upgrade = [defaults integerForKey:@"pokefree.controls_version"] < kPokefreeControlsVersion;
+        if (!exists || upgrade) {
+            if (exists) {
+                NSString *backup = [defaultPath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"default_old.json"];
+                [fm removeItemAtPath:backup error:nil];
+                [fm moveItemAtPath:defaultPath toPath:backup error:nil];
+            }
+            NSError *error;
+            if ([fm copyItemAtPath:bundled toPath:defaultPath error:&error]) {
+                [defaults setInteger:kPokefreeControlsVersion forKey:@"pokefree.controls_version"];
+                return;
+            }
+            NSLog(@"[Pokefree] Could not install default controls: %@", error);
+        } else {
+            return;
+        }
+    }
+
+    if ([fm fileExistsAtPath:defaultPath]) {
         return;
     }
 

@@ -22,6 +22,7 @@
 #import "ios_uikit_bridge.h"
 
 #include "glfw_keycodes.h"
+#import "pokefree/ChatCommandSender.h"
 #include "utils.h"
 
 #include <dlfcn.h>
@@ -898,6 +899,11 @@ static GameSurfaceView* pojavWindow;
             CallbackBridge_nativeSendKey(keycode, 0, held, 0);
         }
     }
+    // Pokefree shortcut buttons: type the chat command (ex: "/menu") when released
+    NSString *command = sender.properties[@"command"];
+    if (!held && [command isKindOfClass:NSString.class] && command.length > 0) {
+        [ChatCommandSender send:command];
+    }
 }
 
 - (void)executebtn_down:(ControlButton *)sender
@@ -946,11 +952,10 @@ static GameSurfaceView* pojavWindow;
     }
 
     sender.isToggleOn = !sender.isToggleOn;
+    // Pokefree: the toggled look is drawn by ControlButton (drawRect:), no background change
     if (sender.isToggleOn) {
-        sender.backgroundColor = [self.view.tintColor colorWithAlphaComponent:CGColorGetAlpha(sender.savedBackgroundColor.CGColor)];
         [self executebtn:sender withAction:ACTION_DOWN];
     } else {
-        sender.backgroundColor = sender.savedBackgroundColor;
         [self executebtn:sender withAction:ACTION_UP];
     }
 
