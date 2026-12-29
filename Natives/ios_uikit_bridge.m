@@ -96,7 +96,10 @@ jstring UIKit_accessClipboard(JNIEnv* env, jint action, jbyteArray copySrc) {
         // copy request
         const char* copySrcC = (*env)->GetByteArrayElements(env, copySrc, 0);
         if (copySrcC) {
-            UIPasteboard.generalPasteboard.string = @(copySrcC);
+            // Pokefree Mobile mod: text field positions ("\x02PFTF|..."), not a real copy
+            if (strncmp(copySrcC, "\x02PFTF|", 6) != 0) {
+                UIPasteboard.generalPasteboard.string = @(copySrcC);
+            }
             (*env)->ReleaseByteArrayElements(env, copySrc, copySrcC, 0);
         }
         return NULL;
