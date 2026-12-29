@@ -10,7 +10,7 @@ on:
 jobs:
   build:
     name: Build Pokefree.ipa
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
 
     steps:
@@ -23,7 +23,7 @@ jobs:
         run: |
           ls -d /Applications/Xcode*.app
           XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then echo "::error::Xcode 26 introuvable sur ce runner"; exit 1; fi
+          if [ -z "$XCODE" ]; then echo "Pas de Xcode_26*.app : Xcode par défaut"; xcodebuild -version; exit 0; fi
           echo "Xcode choisi : $XCODE"
           sudo xcode-select -s "$XCODE/Contents/Developer"
 
