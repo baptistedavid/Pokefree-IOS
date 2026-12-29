@@ -6,6 +6,7 @@
 #import "mach_excServer.h"
 
 #include <dlfcn.h>
+#include <mach/mach.h>
 #include <libgen.h>
 #include <pthread.h>
 #include "external/fishhook/fishhook.h"

@@ -4,6 +4,7 @@
 #import <Foundation/Foundation.h>
 
 #include <dlfcn.h>
+#include <mach/mach.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
