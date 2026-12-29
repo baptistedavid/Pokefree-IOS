@@ -23,6 +23,7 @@
 
 #include "glfw_keycodes.h"
 #import "pokefree/ChatCommandSender.h"
+#import "pokefree/TextFieldTracker.h"
 #include "utils.h"
 
 #include <dlfcn.h>
@@ -693,6 +694,16 @@ static GameSurfaceView* pojavWindow;
 }
 
 - (void)surfaceOnClick:(UITapGestureRecognizer *)sender {
+    // Pokefree: in a menu, touching any text field (any mod) opens the keyboard
+    if (sender.state == UIGestureRecognizerStateRecognized && isGrabbing == JNI_FALSE && !self.inputTextField.isFirstResponder) {
+        CGPoint point = [sender locationInView:self.surfaceView];
+        CGFloat factor = self.screenScale * resolutionScale;
+        if ([TextFieldTracker isOnTextFieldX:point.x * factor y:point.y * factor windowWidth:windowWidth windowHeight:windowHeight]) {
+            [self.inputTextField becomeFirstResponder];
+            // Insert an undeletable space (same as the keyboard gesture)
+            self.inputTextField.text = @" ";
+        }
+    }
     if (sender.state == UIGestureRecognizerStateBegan || sender.state == UIGestureRecognizerStateEnded){
         if(self.shouldTriggerHaptic) {
             [self.lightHaptic impactOccurred];
