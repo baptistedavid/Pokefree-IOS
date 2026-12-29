@@ -280,7 +280,9 @@ native: dep_mg
 
 java:
 	echo '[Amethyst v$(VERSION)] java - start'
-	$(MAKE) -C JavaApp -j$(JOBS) BOOTJDK=$(BOOTJDK)
+	# Pokefree: serial build. Parallel javac jobs share build/classes and can leave
+	# empty .class files (check_empty_classes then fails on CI)
+	$(MAKE) -C JavaApp -j1 BOOTJDK=$(BOOTJDK)
 	echo '[Amethyst v$(VERSION)] java - end'
 
 jre: native
