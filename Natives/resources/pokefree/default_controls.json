@@ -302,6 +302,31 @@
       "command": "/menu"
     },
     {
+      "name": "Quêtes",
+      "keycodes": [
+        76,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "(px(182) / 100.0 * ${preferred_scale})",
+      "dynamicY": "(px(6) / 100.0 * ${preferred_scale})",
+      "width": 92.0,
+      "height": 32.0,
+      "bgColor": -1205459418,
+      "strokeColor": -1,
+      "strokeWidth": 0.0,
+      "cornerRadius": 30.0,
+      "opacity": 1.0,
+      "isToggle": false,
+      "passThruEnabled": false,
+      "isSwipeable": false,
+      "displayInGame": true,
+      "displayInMenu": false,
+      "accentColor": -13784,
+      "icon": "quest"
+    },
+    {
       "name": "Modèles",
       "keycodes": [
         296,
@@ -309,7 +334,7 @@
         0,
         0
       ],
-      "dynamicX": "(px(182) / 100.0 * ${preferred_scale})",
+      "dynamicX": "(px(280) / 100.0 * ${preferred_scale})",
       "dynamicY": "(px(6) / 100.0 * ${preferred_scale})",
       "width": 38.0,
       "height": 32.0,
@@ -450,6 +475,56 @@
       "displayInMenu": true,
       "accentColor": 0,
       "icon": "close"
+    },
+    {
+      "name": "Molette haut",
+      "keycodes": [
+        -8,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "${screen_width} - ${width} - (px(8) / 100.0 * ${preferred_scale})",
+      "dynamicY": "${screen_height} / 2 - ${height} - (px(4) / 100.0 * ${preferred_scale})",
+      "width": 44.0,
+      "height": 44.0,
+      "bgColor": -1606928328,
+      "strokeColor": -1,
+      "strokeWidth": 0.0,
+      "cornerRadius": 22.0,
+      "opacity": 1.0,
+      "isToggle": false,
+      "passThruEnabled": false,
+      "isSwipeable": false,
+      "displayInGame": false,
+      "displayInMenu": true,
+      "accentColor": -12409355,
+      "icon": "wheel_up"
+    },
+    {
+      "name": "Molette bas",
+      "keycodes": [
+        -7,
+        0,
+        0,
+        0
+      ],
+      "dynamicX": "${screen_width} - ${width} - (px(8) / 100.0 * ${preferred_scale})",
+      "dynamicY": "${screen_height} / 2 + (px(4) / 100.0 * ${preferred_scale})",
+      "width": 44.0,
+      "height": 44.0,
+      "bgColor": -1606928328,
+      "strokeColor": -1,
+      "strokeWidth": 0.0,
+      "cornerRadius": 22.0,
+      "opacity": 1.0,
+      "isToggle": false,
+      "passThruEnabled": false,
+      "isSwipeable": false,
+      "displayInGame": false,
+      "displayInMenu": true,
+      "accentColor": -12409355,
+      "icon": "wheel_down"
     }
   ],
   "mDrawerDataList": [],

@@ -224,7 +224,7 @@ BOOL convertLayoutIfNecessary(NSMutableDictionary* dict) {
 }
 
 // Pokefree: bump when pokefree/default_controls.json changes and must replace the player's default layout
-static const NSInteger kPokefreeControlsVersion = 3;
+static const NSInteger kPokefreeControlsVersion = 4;
 
 void generateAndSaveDefaultControl() {
     NSString *defaultPath = [NSString stringWithFormat:@"%s/controlmap/default.json", getenv("AME_HOME")];
