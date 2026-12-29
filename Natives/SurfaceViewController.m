@@ -56,6 +56,9 @@ static GameSurfaceView* pojavWindow;
     shouldTriggerClick, shouldTriggerHaptic, slideableHotbar, toggleHidden;
 
 @property(nonatomic) BOOL enableMouseGestures, enableHotbarGestures;
+// Pokefree: keyboard when the chat bar is touched
+@property(nonatomic) CFTimeInterval pokefreeChatExpectedUntil;
+@property(nonatomic) BOOL pokefreeChatOpen;
 
 @property(nonatomic) UIImpactFeedbackGenerator *lightHaptic;
 @property(nonatomic) UIImpactFeedbackGenerator *mediumHaptic;
@@ -419,6 +422,19 @@ static GameSurfaceView* pojavWindow;
         self.mousePointerView.frame = virtualMouseFrame;
     }
     self.scrollPanGesture.enabled = !isGrabbing;
+
+    // Pokefree: chat opened by the chat key -> keyboard on chat bar touch; back in game -> close it
+    if (isGrabbing == JNI_TRUE) {
+        self.pokefreeChatOpen = NO;
+        self.pokefreeChatExpectedUntil = 0;
+        if (self.inputTextField.isFirstResponder) {
+            [self.inputTextField resignFirstResponder];
+            self.inputTextField.alpha = 1.0f;
+        }
+    } else if (CACurrentMediaTime() <= self.pokefreeChatExpectedUntil) {
+        self.pokefreeChatExpectedUntil = 0;
+        self.pokefreeChatOpen = YES;
+    }
     self.mousePointerView.hidden = isGrabbing || !virtualMouseEnabled;
     [self setNeedsUpdateOfPrefersPointerLocked];
 
@@ -693,6 +709,18 @@ static GameSurfaceView* pojavWindow;
 }
 
 - (void)surfaceOnClick:(UITapGestureRecognizer *)sender {
+    // Pokefree: chat open, touching the chat bar (bottom of the screen) opens the keyboard
+    if (sender.state == UIGestureRecognizerStateRecognized && isGrabbing == JNI_FALSE
+            && self.pokefreeChatOpen && !self.inputTextField.isFirstResponder) {
+        CGPoint point = [sender locationInView:self.surfaceView];
+        CGFloat gameY = point.y * self.screenScale * resolutionScale;
+        int scale = guiScale > 0 ? guiScale : MAX(1, MIN(windowWidth / 320, windowHeight / 240));
+        if (gameY >= windowHeight - 22 * scale) {
+            [self.inputTextField becomeFirstResponder];
+            // Insert an undeletable space (same as the keyboard gesture)
+            self.inputTextField.text = @" ";
+        }
+    }
     if (sender.state == UIGestureRecognizerStateBegan || sender.state == UIGestureRecognizerStateEnded){
         if(self.shouldTriggerHaptic) {
             [self.lightHaptic impactOccurred];
@@ -830,6 +858,10 @@ static GameSurfaceView* pojavWindow;
     int held = action == ACTION_DOWN;
     for (int i = 0; i < 4; i++) {
         int keycode = ((NSNumber *)sender.properties[@"keycodes"][i]).intValue;
+        // Pokefree: chat key pressed in game -> the next screen is the chat
+        if (held && isGrabbing == JNI_TRUE && (keycode == GLFW_KEY_T || keycode == GLFW_KEY_SLASH)) {
+            self.pokefreeChatExpectedUntil = CACurrentMediaTime() + 1.5;
+        }
         if (keycode < 0) {
             switch (keycode) {
                 case SPECIALBTN_KEYBOARD:
