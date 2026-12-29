@@ -119,7 +119,6 @@ add_executable(AngelAuraAmethyst
 
   pokefree/ChatCommandSender.m
   pokefree/PokeFreeUpdater.m
-  pokefree/TextFieldTracker.m
 
   external/DBNumberedSlider/Classes/DBNumberedSlider.m
   external/NRFileManager/NSFileManager+NRFileManager.m

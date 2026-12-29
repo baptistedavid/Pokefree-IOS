@@ -18,7 +18,6 @@
 #import "MinecraftOptionUtils.h"
 #import "PLLogOutputView.h"
 #import "PLProfiles.h"
-#import "pokefree/TextFieldTracker.h"
 
 #define fm NSFileManager.defaultManager
 
@@ -262,9 +261,6 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
 
     NSString *librariesPath = [NSString stringWithFormat:@"%@/libs", NSBundle.mainBundle.bundlePath];
     margv[++margc] = [NSString stringWithFormat:@"-javaagent:%@/patchjna_agent.jar=", librariesPath].UTF8String;
-    // Pokefree: agent that reports where the text fields are, so touching one opens the keyboard
-    [NSFileManager.defaultManager removeItemAtPath:TextFieldTracker.stateFilePath error:nil];
-    margv[++margc] = [NSString stringWithFormat:@"-javaagent:%@/pokefree_textfield.jar=%@", librariesPath, TextFieldTracker.stateFilePath].UTF8String;
     if(getPrefBool(@"general.cosmetica")) {
         margv[++margc] = [NSString stringWithFormat:@"-javaagent:%@/arc_dns_injector.jar=23.95.137.176", librariesPath].UTF8String;
     }
