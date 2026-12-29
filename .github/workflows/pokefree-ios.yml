@@ -19,6 +19,14 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Select the newest Xcode (Amethyst needs the iOS 26 SDK)
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then echo "::error::Xcode 26 introuvable sur ce runner"; exit 1; fi
+          echo "Xcode choisi : $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+
       - name: Install build tools (ldid, GNU make)
         run: |
           brew update --quiet || true
